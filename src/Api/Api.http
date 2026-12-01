@@ -17,16 +17,16 @@ Content-Type: application/json
 
 ###
 
-@adminKey = replace-with-configured-admin-key
+@clerkToken = replace-with-clerk-session-token
 @listingId = replace-with-id-from-create-response
 
 POST {{Api_HostAddress}}/listings/{{listingId}}/approve
-X-Admin-Key: {{adminKey}}
+Authorization: Bearer {{clerkToken}}
 
 ###
 
 POST {{Api_HostAddress}}/listings/{{listingId}}/reject
-X-Admin-Key: {{adminKey}}
+Authorization: Bearer {{clerkToken}}
 Content-Type: application/json
 
 {

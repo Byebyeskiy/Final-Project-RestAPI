@@ -59,12 +59,12 @@ public class ListingsController(ISender sender, IListingQueries queries) : Contr
             error => ListingErrorFactory.Create(error));
     }
 
-    [Authorize(AuthenticationSchemes = AdminAuthenticationHandler.SchemeName, Roles = AdminAuthenticationHandler.RoleName)]
+    [Authorize(Policy = ClerkAuthentication.AdminPolicy)]
     [HttpPost("{id:guid}/approve")]
     public Task<ActionResult<ListingDto>> ApproveListing(Guid id, CancellationToken cancellationToken)
         => Moderate(new ModerateListingCommand(new ListingId(id), ListingStatus.Approved), cancellationToken);
 
-    [Authorize(AuthenticationSchemes = AdminAuthenticationHandler.SchemeName, Roles = AdminAuthenticationHandler.RoleName)]
+    [Authorize(Policy = ClerkAuthentication.AdminPolicy)]
     [HttpPost("{id:guid}/reject")]
     public Task<ActionResult<ListingDto>> RejectListing(
         Guid id, [FromBody] RejectListingDto request, CancellationToken cancellationToken)

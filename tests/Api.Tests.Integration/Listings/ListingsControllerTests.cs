@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Api.Dtos;
 using Domain.Listings;
@@ -13,6 +14,7 @@ namespace Api.Tests.Integration.Listings;
 public sealed class ListingsControllerTests(IntegrationTestWebFactory factory)
     : BaseIntegrationTest(factory), IClassFixture<IntegrationTestWebFactory>, IAsyncLifetime
 {
+    private readonly IntegrationTestWebFactory _factory = factory;
     private const string Route = "listings";
     private readonly Listing _existing = ListingTestData.Existing();
 
@@ -20,7 +22,7 @@ public sealed class ListingsControllerTests(IntegrationTestWebFactory factory)
 
     public async Task InitializeAsync()
     {
-        Client.DefaultRequestHeaders.Add("X-Admin-Key", IntegrationTestWebFactory.AdminKey);
+        Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _factory.CreateSessionToken());
         Context.Listings.Add(_existing);
         await Context.SaveChangesAsync();
         Context.ChangeTracker.Clear();
@@ -206,22 +208,34 @@ public sealed class ListingsControllerTests(IntegrationTestWebFactory factory)
     }
 
     [Theory]
-    [InlineData("approve", false)]
-    [InlineData("approve", true)]
-    [InlineData("reject", false)]
-    [InlineData("reject", true)]
-    public async Task ShouldRequireValidAdminKeyForModeration(string action, bool sendInvalidKey)
+    [InlineData("approve", "missing", HttpStatusCode.Unauthorized)]
+    [InlineData("reject", "missing", HttpStatusCode.Unauthorized)]
+    [InlineData("approve", "malformed", HttpStatusCode.Unauthorized)]
+    [InlineData("approve", "expired", HttpStatusCode.Unauthorized)]
+    [InlineData("approve", "wrong-issuer", HttpStatusCode.Unauthorized)]
+    [InlineData("approve", "wrong-origin", HttpStatusCode.Unauthorized)]
+    [InlineData("approve", "wrong-signature", HttpStatusCode.Unauthorized)]
+    [InlineData("approve", "member", HttpStatusCode.Forbidden)]
+    [InlineData("reject", "member", HttpStatusCode.Forbidden)]
+    public async Task ShouldEnforceClerkModerationPolicy(string action, string credential, HttpStatusCode expected)
     {
-        Client.DefaultRequestHeaders.Remove("X-Admin-Key");
-        if (sendInvalidKey)
+        var token = credential switch
         {
-            Client.DefaultRequestHeaders.Add("X-Admin-Key", "invalid");
-        }
+            "missing" => null,
+            "malformed" => "invalid-token",
+            "expired" => _factory.CreateSessionToken(expired: true),
+            "wrong-issuer" => _factory.CreateSessionToken(issuer: "https://other-issuer.example"),
+            "wrong-origin" => _factory.CreateSessionToken(authorizedParty: "https://other-origin.example"),
+            "wrong-signature" => _factory.CreateSessionToken(useUntrustedKey: true),
+            "member" => _factory.CreateSessionToken(IntegrationTestWebFactory.MemberUserId),
+            _ => throw new ArgumentOutOfRangeException(nameof(credential))
+        };
+        Client.DefaultRequestHeaders.Authorization = token is null ? null : new AuthenticationHeaderValue("Bearer", token);
 
         using var response = await Client.PostAsJsonAsync(
             $"{ExistingRoute}/{action}", new RejectListingDto("Missing information"));
 
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        response.StatusCode.Should().Be(expected);
         (await Find(_existing.Id)).Status.Should().Be(ListingStatus.Pending);
 
         using var catalogResponse = await Client.GetAsync(Route);

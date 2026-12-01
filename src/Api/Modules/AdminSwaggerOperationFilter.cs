@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerGen;
@@ -9,7 +10,7 @@ public sealed class AdminSwaggerOperationFilter : IOperationFilter
     public void Apply(OpenApiOperation operation, OperationFilterContext context)
     {
         if (!context.ApiDescription.ActionDescriptor.EndpointMetadata.OfType<AuthorizeAttribute>()
-            .Any(attribute => attribute.AuthenticationSchemes == AdminAuthenticationHandler.SchemeName))
+            .Any(attribute => attribute.Policy == ClerkAuthentication.AdminPolicy))
         {
             return;
         }
@@ -18,7 +19,7 @@ public sealed class AdminSwaggerOperationFilter : IOperationFilter
         [
             new OpenApiSecurityRequirement
             {
-                [new OpenApiSecuritySchemeReference(AdminAuthenticationHandler.SchemeName, context.Document)] = []
+                [new OpenApiSecuritySchemeReference(JwtBearerDefaults.AuthenticationScheme, context.Document)] = []
             }
         ];
     }

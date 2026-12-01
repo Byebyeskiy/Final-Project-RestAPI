@@ -1,5 +1,5 @@
 using Api.Modules;
-using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.OpenApi;
 using Application;
 using Infrastructure;
@@ -7,10 +7,7 @@ using Infrastructure;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.SetupServices();
-builder.Services.AddAuthentication()
-    .AddScheme<AuthenticationSchemeOptions, AdminAuthenticationHandler>(
-        AdminAuthenticationHandler.SchemeName, _ => { });
-builder.Services.AddAuthorization();
+builder.Services.AddClerkAuthentication(builder.Configuration);
 builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration);
 
@@ -18,12 +15,12 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
     options.SwaggerDoc("v1", new() { Title = "Resale Marketplace API", Version = "v1" });
-    options.AddSecurityDefinition(AdminAuthenticationHandler.SchemeName, new OpenApiSecurityScheme
+    options.AddSecurityDefinition(JwtBearerDefaults.AuthenticationScheme, new OpenApiSecurityScheme
     {
-        Type = SecuritySchemeType.ApiKey,
-        In = ParameterLocation.Header,
-        Name = AdminAuthenticationHandler.HeaderName,
-        Description = "Configured moderation administrator key."
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        Description = "Clerk session token. Paste the token without the Bearer prefix."
     });
     options.OperationFilter<AdminSwaggerOperationFilter>();
 });
