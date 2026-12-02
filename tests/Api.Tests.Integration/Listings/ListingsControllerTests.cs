@@ -18,8 +18,6 @@ public sealed class ListingsControllerTests(IntegrationTestWebFactory factory)
     private const string Route = "listings";
     private readonly Listing _existing = ListingTestData.Existing();
 
-    private string ExistingRoute => $"{Route}/{_existing.Id}";
-
     public async Task InitializeAsync()
     {
         Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _factory.CreateSessionToken());
@@ -38,136 +36,182 @@ public sealed class ListingsControllerTests(IntegrationTestWebFactory factory)
     [Fact]
     public async Task ShouldCreateListing()
     {
+        // Arrange
         var game = ListingTestData.NewGame();
         var request = new CreateListingDto(game.Title, game.Price, game.AvailableSince, game.Category);
 
+        // Act
         using var response = await Client.PostAsJsonAsync(Route, request);
 
+        // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         var dto = await response.Content.ReadFromJsonAsync<ListingDto>();
         dto.Should().NotBeNull();
-        var saved = await Find(new ListingId(dto!.Id));
-        AssertDetails(saved, game);
+        var id = new ListingId(dto!.Id);
+        var saved = await Context.Listings.AsNoTracking().SingleAsync(listing => listing.Id == id);
+        saved.Should().BeEquivalentTo(new { request.Title, request.Price, request.AvailableSince, request.Category });
         saved.Status.Should().Be(ListingStatus.Pending);
         dto.Status.Should().Be(nameof(ListingStatus.Pending));
         using var readResponse = await Client.GetAsync(response.Headers.Location);
         readResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         var readDto = await readResponse.Content.ReadFromJsonAsync<ListingDto>();
-        readDto.Should().BeEquivalentTo(dto, options => options.Excluding(game => game.CreatedAt));
+        readDto.Should().BeEquivalentTo(dto, options => options.Excluding(listing => listing.CreatedAt));
         readDto!.CreatedAt.Should().BeCloseTo(dto.CreatedAt, TimeSpan.FromMicroseconds(1));
     }
 
     [Fact]
     public async Task ShouldNotCreateListingBecauseTitleAlreadyTaken()
     {
-        var request = new CreateListingDto(_existing.Title, _existing.Price,
-            _existing.AvailableSince, _existing.Category);
+        // Arrange
+        var request = new CreateListingDto(_existing.Title, _existing.Price, _existing.AvailableSince, _existing.Category);
 
+        // Act
         using var response = await Client.PostAsJsonAsync(Route, request);
 
+        // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
         var saved = await Context.Listings.AsNoTracking().SingleAsync();
         saved.Id.Should().Be(_existing.Id);
-        AssertDetails(saved, _existing);
+        saved.Should().BeEquivalentTo(new { _existing.Title, _existing.Price, _existing.AvailableSince, _existing.Category });
     }
 
     [Fact]
     public async Task ShouldNotCreateListingBecauseRequestIsInvalid()
     {
+        // Arrange
         var request = new CreateListingDto("", 0, default, (ListingCategory)999);
 
+        // Act
         using var response = await Client.PostAsJsonAsync(Route, request);
 
+        // Assert
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var saved = await Context.Listings.AsNoTracking().SingleAsync();
         saved.Id.Should().Be(_existing.Id);
-        AssertDetails(saved, _existing);
+        saved.Should().BeEquivalentTo(new { _existing.Title, _existing.Price, _existing.AvailableSince, _existing.Category });
     }
 
     [Fact]
     public async Task ShouldUpdateListing()
     {
+        // Arrange
+        var path = $"{Route}/{_existing.Id}";
         var game = ListingTestData.Updated();
         var request = new UpdateListingDto(game.Title, game.Price, game.AvailableSince, game.Category);
 
-        using var response = await Client.PutAsJsonAsync(ExistingRoute, request);
+        // Act
+        using var response = await Client.PutAsJsonAsync(path, request);
 
+        // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var dto = await response.Content.ReadFromJsonAsync<ListingDto>();
-        dto.Should().NotBeNull();
-        dto!.Id.Should().Be(_existing.Id.Value);
-        AssertDetails(await Find(_existing.Id), game);
+        var saved = await Context.Listings.AsNoTracking().SingleAsync(listing => listing.Id == _existing.Id);
+        dto.Should().Be(ListingDto.FromDomainModel(saved));
+        saved.Should().BeEquivalentTo(request);
     }
 
     [Fact]
     public async Task ShouldNotUpdateListingBecauseTitleAlreadyTaken()
     {
+        // Arrange
+        var path = $"{Route}/{_existing.Id}";
         var other = ListingTestData.NewGame();
         Context.Listings.Add(other);
         await Context.SaveChangesAsync();
         Context.ChangeTracker.Clear();
         var request = new UpdateListingDto(other.Title, other.Price, other.AvailableSince, other.Category);
 
-        using var response = await Client.PutAsJsonAsync(ExistingRoute, request);
+        // Act
+        using var response = await Client.PutAsJsonAsync(path, request);
 
+        // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
-        AssertDetails(await Find(_existing.Id), _existing);
-        AssertDetails(await Find(other.Id), other);
+        var saved = await Context.Listings.AsNoTracking().SingleAsync(listing => listing.Id == _existing.Id);
+        var second = await Context.Listings.AsNoTracking().SingleAsync(listing => listing.Id == other.Id);
+        saved.Should().BeEquivalentTo(new { _existing.Title, _existing.Price, _existing.AvailableSince, _existing.Category });
+        second.Should().BeEquivalentTo(new { other.Title, other.Price, other.AvailableSince, other.Category });
     }
 
     [Fact]
     public async Task ShouldNotUpdateListingBecauseListingNotFound()
     {
+        // Arrange
+        var path = $"{Route}/{ListingId.New()}";
         var game = ListingTestData.Updated();
         var request = new UpdateListingDto(game.Title, game.Price, game.AvailableSince, game.Category);
 
-        using var response = await Client.PutAsJsonAsync($"{Route}/{ListingId.New()}", request);
+        // Act
+        using var response = await Client.PutAsJsonAsync(path, request);
 
+        // Assert
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        AssertDetails(await Find(_existing.Id), _existing);
+        var saved = await Context.Listings.AsNoTracking().SingleAsync(listing => listing.Id == _existing.Id);
+        saved.Should().BeEquivalentTo(new { _existing.Title, _existing.Price, _existing.AvailableSince, _existing.Category });
     }
 
     [Fact]
     public async Task ShouldDeleteListing()
     {
-        using var response = await Client.DeleteAsync(ExistingRoute);
+        // Arrange
+        var path = $"{Route}/{_existing.Id}";
 
+        // Act
+        using var response = await Client.DeleteAsync(path);
+
+        // Assert
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await Context.Listings.AnyAsync(game => game.Id == _existing.Id)).Should().BeFalse();
+        (await Context.Listings.AnyAsync(listing => listing.Id == _existing.Id)).Should().BeFalse();
     }
 
     [Fact]
     public async Task ShouldNotDeleteListingBecauseListingNotFound()
     {
-        using var response = await Client.DeleteAsync($"{Route}/{ListingId.New()}");
+        // Arrange
+        var path = $"{Route}/{ListingId.New()}";
 
+        // Act
+        using var response = await Client.DeleteAsync(path);
+
+        // Assert
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        AssertDetails(await Find(_existing.Id), _existing);
+        var saved = await Context.Listings.AsNoTracking().SingleAsync(listing => listing.Id == _existing.Id);
+        saved.Should().BeEquivalentTo(new { _existing.Title, _existing.Price, _existing.AvailableSince, _existing.Category });
     }
 
     [Fact]
     public async Task ShouldApprovePendingListing()
     {
-        using var response = await Client.PostAsync($"{ExistingRoute}/approve", null);
+        // Arrange
+        var path = $"{Route}/{_existing.Id}";
+        var approvalPath = $"{path}/approve";
 
+        // Act
+        using var response = await Client.PostAsync(approvalPath, null);
+
+        // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var dto = await response.Content.ReadFromJsonAsync<ListingDto>();
+        var saved = await Context.Listings.AsNoTracking().SingleAsync(listing => listing.Id == _existing.Id);
         dto!.Status.Should().Be(nameof(ListingStatus.Approved));
-        (await Find(_existing.Id)).Status.Should().Be(ListingStatus.Approved);
+        saved.Status.Should().Be(ListingStatus.Approved);
     }
 
     [Fact]
     public async Task ShouldRejectPendingListingWithReason()
     {
+        // Arrange
+        var path = $"{Route}/{_existing.Id}";
         const string reason = "Add a clearer description";
+        var request = new RejectListingDto(reason);
 
-        using var response = await Client.PostAsJsonAsync($"{ExistingRoute}/reject", new RejectListingDto(reason));
+        // Act
+        using var response = await Client.PostAsJsonAsync($"{path}/reject", request);
 
+        // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var dto = await response.Content.ReadFromJsonAsync<ListingDto>();
-        dto!.Status.Should().Be(nameof(ListingStatus.Rejected));
-        dto.RejectionReason.Should().Be(reason);
-        var saved = await Find(_existing.Id);
+        var saved = await Context.Listings.AsNoTracking().SingleAsync(listing => listing.Id == _existing.Id);
+        dto.Should().Be(ListingDto.FromDomainModel(saved));
         saved.Status.Should().Be(ListingStatus.Rejected);
         saved.RejectionReason.Should().Be(reason);
     }
@@ -175,36 +219,53 @@ public sealed class ListingsControllerTests(IntegrationTestWebFactory factory)
     [Fact]
     public async Task ShouldRequireRejectionReason()
     {
-        using var response = await Client.PostAsJsonAsync($"{ExistingRoute}/reject", new RejectListingDto(" "));
+        // Arrange
+        var path = $"{Route}/{_existing.Id}";
+        var request = new RejectListingDto(" ");
 
+        // Act
+        using var response = await Client.PostAsJsonAsync($"{path}/reject", request);
+
+        // Assert
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await Find(_existing.Id)).Status.Should().Be(ListingStatus.Pending);
+        var saved = await Context.Listings.AsNoTracking().SingleAsync(listing => listing.Id == _existing.Id);
+        saved.Status.Should().Be(ListingStatus.Pending);
     }
 
     [Fact]
     public async Task ShouldReturnNotFoundWhenModeratingMissingListing()
     {
-        using var response = await Client.PostAsync($"{Route}/{ListingId.New()}/approve", null);
+        // Arrange
+        var path = $"{Route}/{ListingId.New()}/approve";
 
+        // Act
+        using var response = await Client.PostAsync(path, null);
+
+        // Assert
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await Find(_existing.Id)).Status.Should().Be(ListingStatus.Pending);
+        var saved = await Context.Listings.AsNoTracking().SingleAsync(listing => listing.Id == _existing.Id);
+        saved.Status.Should().Be(ListingStatus.Pending);
     }
 
     [Fact]
     public async Task ShouldAcceptOnlyOneConcurrentModerationDecision()
     {
-        var approve = Client.PostAsync($"{ExistingRoute}/approve", null);
-        var reject = Client.PostAsJsonAsync($"{ExistingRoute}/reject", new RejectListingDto("Missing details"));
+        // Arrange
+        var path = $"{Route}/{_existing.Id}";
+        var request = new RejectListingDto("Missing details");
 
-        await Task.WhenAll(approve, reject);
-        using var approved = await approve;
-        using var rejected = await reject;
+        // Act
+        var responses = await Task.WhenAll(
+            Client.PostAsync($"{path}/approve", null),
+            Client.PostAsJsonAsync($"{path}/reject", request));
+        using var approved = responses[0];
+        using var rejected = responses[1];
 
+        // Assert
         new[] { approved.StatusCode, rejected.StatusCode }.Should()
             .BeEquivalentTo(new[] { HttpStatusCode.OK, HttpStatusCode.Conflict });
-        var saved = await Find(_existing.Id);
-        var winningStatus = approved.IsSuccessStatusCode ? ListingStatus.Approved : ListingStatus.Rejected;
-        saved.Status.Should().Be(winningStatus);
+        var saved = await Context.Listings.AsNoTracking().SingleAsync(listing => listing.Id == _existing.Id);
+        saved.Status.Should().Be(approved.IsSuccessStatusCode ? ListingStatus.Approved : ListingStatus.Rejected);
     }
 
     [Theory]
@@ -219,6 +280,9 @@ public sealed class ListingsControllerTests(IntegrationTestWebFactory factory)
     [InlineData("reject", "member", HttpStatusCode.Forbidden)]
     public async Task ShouldEnforceClerkModerationPolicy(string action, string credential, HttpStatusCode expected)
     {
+        // Arrange
+        var path = $"{Route}/{_existing.Id}";
+        var request = new RejectListingDto("Missing information");
         var token = credential switch
         {
             "missing" => null,
@@ -232,39 +296,45 @@ public sealed class ListingsControllerTests(IntegrationTestWebFactory factory)
         };
         Client.DefaultRequestHeaders.Authorization = token is null ? null : new AuthenticationHeaderValue("Bearer", token);
 
-        using var response = await Client.PostAsJsonAsync(
-            $"{ExistingRoute}/{action}", new RejectListingDto("Missing information"));
-
-        response.StatusCode.Should().Be(expected);
-        (await Find(_existing.Id)).Status.Should().Be(ListingStatus.Pending);
-
+        // Act
+        using var response = await Client.PostAsJsonAsync($"{path}/{action}", request);
         using var catalogResponse = await Client.GetAsync(Route);
+
+        // Assert
+        response.StatusCode.Should().Be(expected);
+        var saved = await Context.Listings.AsNoTracking().SingleAsync(listing => listing.Id == _existing.Id);
+        saved.Status.Should().Be(ListingStatus.Pending);
         catalogResponse.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]
     public async Task ShouldReserveApprovedListingAndDecreaseStock()
     {
+        // Arrange
         var game = ListingTestData.NewGame();
-        using var created = await Client.PostAsJsonAsync(Route, new CreateListingDto(
-            game.Title, game.Price, game.AvailableSince, game.Category, Quantity: 3));
+        var createRequest = new CreateListingDto(game.Title, game.Price, game.AvailableSince, game.Category, Quantity: 3);
+        using var created = await Client.PostAsJsonAsync(Route, createRequest);
         created.StatusCode.Should().Be(HttpStatusCode.Created);
         var listing = await created.Content.ReadFromJsonAsync<ListingDto>();
         listing!.AvailableQuantity.Should().Be(3);
         var path = $"{Route}/{listing.Id}";
         using var approved = await Client.PostAsync($"{path}/approve", null);
         approved.StatusCode.Should().Be(HttpStatusCode.OK);
+        var request = new ReserveListingDto(2);
 
-        using var response = await Client.PostAsJsonAsync($"{path}/reservations", new ReserveListingDto(2));
+        // Act
+        using var response = await Client.PostAsJsonAsync($"{path}/reservations", request);
+        using var read = await Client.GetAsync(path);
 
+        // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         var receipt = await response.Content.ReadFromJsonAsync<ListingReservationDto>();
         var stored = await Context.ListingReservations.AsNoTracking().SingleAsync();
         receipt!.Id.Should().Be(stored.Id);
         stored.ListingId.Value.Should().Be(listing.Id);
-        stored.Quantity.Should().Be(2);
-        (await Find(stored.ListingId)).AvailableQuantity.Should().Be(1);
-        using var read = await Client.GetAsync(path);
+        stored.Quantity.Should().Be(request.Quantity);
+        var saved = await Context.Listings.AsNoTracking().SingleAsync(item => item.Id == stored.ListingId);
+        saved.AvailableQuantity.Should().Be(1);
         var updated = await read.Content.ReadFromJsonAsync<ListingDto>();
         updated!.AvailableQuantity.Should().Be(1);
     }
@@ -272,11 +342,17 @@ public sealed class ListingsControllerTests(IntegrationTestWebFactory factory)
     [Fact]
     public async Task ShouldRejectReservationForPendingListing()
     {
-        using var response = await Client.PostAsJsonAsync(
-            $"{ExistingRoute}/reservations", new ReserveListingDto(1));
+        // Arrange
+        var path = $"{Route}/{_existing.Id}";
+        var request = new ReserveListingDto(1);
 
+        // Act
+        using var response = await Client.PostAsJsonAsync($"{path}/reservations", request);
+
+        // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
-        (await Find(_existing.Id)).AvailableQuantity.Should().Be(1);
+        var saved = await Context.Listings.AsNoTracking().SingleAsync(listing => listing.Id == _existing.Id);
+        saved.AvailableQuantity.Should().Be(1);
         (await Context.ListingReservations.CountAsync()).Should().Be(0);
     }
 
@@ -285,23 +361,33 @@ public sealed class ListingsControllerTests(IntegrationTestWebFactory factory)
     [InlineData(2, HttpStatusCode.Conflict)]
     public async Task ShouldRejectInvalidOrUnavailableQuantity(int quantity, HttpStatusCode expectedStatus)
     {
-        using var approved = await Client.PostAsync($"{ExistingRoute}/approve", null);
+        // Arrange
+        var path = $"{Route}/{_existing.Id}";
+        using var approved = await Client.PostAsync($"{path}/approve", null);
         approved.StatusCode.Should().Be(HttpStatusCode.OK);
+        var request = new ReserveListingDto(quantity);
 
-        using var response = await Client.PostAsJsonAsync(
-            $"{ExistingRoute}/reservations", new ReserveListingDto(quantity));
+        // Act
+        using var response = await Client.PostAsJsonAsync($"{path}/reservations", request);
 
+        // Assert
         response.StatusCode.Should().Be(expectedStatus);
-        (await Find(_existing.Id)).AvailableQuantity.Should().Be(1);
+        var saved = await Context.Listings.AsNoTracking().SingleAsync(listing => listing.Id == _existing.Id);
+        saved.AvailableQuantity.Should().Be(1);
         (await Context.ListingReservations.CountAsync()).Should().Be(0);
     }
 
     [Fact]
     public async Task ShouldReturnNotFoundWhenReservingUnknownListing()
     {
-        using var response = await Client.PostAsJsonAsync(
-            $"{Route}/{ListingId.New()}/reservations", new ReserveListingDto(1));
+        // Arrange
+        var path = $"{Route}/{ListingId.New()}/reservations";
+        var request = new ReserveListingDto(1);
 
+        // Act
+        using var response = await Client.PostAsJsonAsync(path, request);
+
+        // Assert
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await Context.ListingReservations.CountAsync()).Should().Be(0);
     }
@@ -309,35 +395,28 @@ public sealed class ListingsControllerTests(IntegrationTestWebFactory factory)
     [Fact]
     public async Task ShouldAllowOnlyOneConcurrentReservationForLastUnit()
     {
-        using var approved = await Client.PostAsync($"{ExistingRoute}/approve", null);
+        // Arrange
+        var path = $"{Route}/{_existing.Id}";
+        using var approved = await Client.PostAsync($"{path}/approve", null);
         approved.StatusCode.Should().Be(HttpStatusCode.OK);
+        var request = new ReserveListingDto(1);
 
+        // Act
         var responses = await Task.WhenAll(
-            Client.PostAsJsonAsync($"{ExistingRoute}/reservations", new ReserveListingDto(1)),
-            Client.PostAsJsonAsync($"{ExistingRoute}/reservations", new ReserveListingDto(1)));
+            Client.PostAsJsonAsync($"{path}/reservations", request),
+            Client.PostAsJsonAsync($"{path}/reservations", request));
         using var first = responses[0];
         using var second = responses[1];
+        using var delete = await Client.DeleteAsync(path);
 
+        // Assert
         new[] { first.StatusCode, second.StatusCode }.Should()
             .BeEquivalentTo(new[] { HttpStatusCode.Created, HttpStatusCode.Conflict });
-        (await Find(_existing.Id)).AvailableQuantity.Should().Be(0);
+        var saved = await Context.Listings.AsNoTracking().SingleAsync(listing => listing.Id == _existing.Id);
+        saved.AvailableQuantity.Should().Be(0);
         var reservation = await Context.ListingReservations.AsNoTracking().SingleAsync();
         reservation.ListingId.Should().Be(_existing.Id);
         reservation.Quantity.Should().Be(1);
-
-        using var delete = await Client.DeleteAsync(ExistingRoute);
         delete.StatusCode.Should().Be(HttpStatusCode.Conflict);
-        (await Context.ListingReservations.CountAsync()).Should().Be(1);
-    }
-
-    private Task<Listing> Find(ListingId id) =>
-        Context.Listings.AsNoTracking().SingleAsync(game => game.Id == id);
-
-    private static void AssertDetails(Listing actual, Listing expected)
-    {
-        actual.Title.Should().Be(expected.Title);
-        actual.Price.Should().Be(expected.Price);
-        actual.AvailableSince.Should().Be(expected.AvailableSince);
-        actual.Category.Should().Be(expected.Category);
     }
 }
