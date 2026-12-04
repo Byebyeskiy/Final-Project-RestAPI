@@ -10,11 +10,16 @@ const moderationDialog = find('#moderation-dialog');
 const authDialog = find('#auth-dialog');
 const saleForm = find('#sale-form');
 const reserveForm = find('#reserve-form');
+const salePhoto = find('#sale-photo');
+const salePhotoPreview = find('#sale-photo-preview');
+const maxPhotoBytes = 2 * 1024 * 1024;
+const photoTypes = ['image/jpeg', 'image/png', 'image/webp'];
 let listings = [];
 let catalogLoaded = false;
 let selectedCategory = '';
 let reservationListing;
 let clerk;
+let previewUrl;
 
 async function request(path, { method = 'GET', data, token } = {}) {
     const headers = { Accept: 'application/json' };
@@ -47,6 +52,18 @@ function renderCatalog() {
         const card = find('#card').content.firstElementChild.cloneNode(true);
         card.dataset.category = listing.category;
         card.querySelector('.card-art span').textContent = categories[listing.category] ?? 'REWEAR';
+        if (listing.photoUrl) {
+            const photo = card.querySelector('.listing-photo');
+            const placeholder = card.querySelectorAll('.card-art span, .card-art small');
+            photo.alt = listing.title;
+            photo.src = listing.photoUrl;
+            photo.hidden = false;
+            placeholder.forEach(element => element.hidden = true);
+            photo.addEventListener('error', () => {
+                photo.hidden = true;
+                placeholder.forEach(element => element.hidden = false);
+            }, { once: true });
+        }
         card.querySelector('h3').textContent = listing.title;
         card.querySelector('.price').textContent = currency.format(listing.price);
         card.querySelector('.quantity').textContent = 'Доступно · ' + listing.availableQuantity;
@@ -105,6 +122,14 @@ function renderPending() {
             actions.append(button);
         }
         form.append(title, reasonLabel, actions);
+        if (listing.photoUrl) {
+            const preview = document.createElement('img');
+            preview.alt = 'Фото: ' + listing.title;
+            preview.className = 'photo-preview';
+            preview.hidden = true;
+            title.after(preview);
+            showModerationPhoto(listing.photoUrl, preview);
+        }
         form.addEventListener('submit', async event => {
             event.preventDefault();
             const action = event.submitter.value;
@@ -132,6 +157,64 @@ function renderPending() {
         target.append(form);
     }
 }
+
+async function showModerationPhoto(path, image) {
+    try {
+        const token = await clerk.session.getToken();
+        const response = await fetch(path, { headers: { Authorization: 'Bearer ' + token } });
+        if (!response.ok) throw new Error('Photo unavailable');
+        const photo = await response.blob();
+        if (!image.isConnected) return;
+
+        const url = URL.createObjectURL(photo);
+        image.addEventListener('load', () => URL.revokeObjectURL(url), { once: true });
+        image.addEventListener('error', () => {
+            URL.revokeObjectURL(url);
+            image.hidden = true;
+        }, { once: true });
+        image.src = url;
+        image.hidden = false;
+    } catch {
+        if (!image.isConnected) return;
+        const message = document.createElement('p');
+        message.textContent = 'Не вдалося завантажити фото.';
+        image.replaceWith(message);
+    }
+}
+
+function clearSalePhoto() {
+    salePhoto.setCustomValidity('');
+    salePhotoPreview.hidden = true;
+    salePhotoPreview.removeAttribute('src');
+    if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+        previewUrl = undefined;
+    }
+}
+
+function readPhoto(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(',', 2)[1]);
+        reader.onerror = () => reject(new Error('Не вдалося прочитати фото.'));
+        reader.readAsDataURL(file);
+    });
+}
+
+salePhoto.addEventListener('change', () => {
+    clearSalePhoto();
+    const file = salePhoto.files[0];
+    if (!file) return;
+    if (file.size === 0 || file.size > maxPhotoBytes || !photoTypes.includes(file.type)) {
+        salePhoto.setCustomValidity('Вибери фото JPEG, PNG або WebP розміром до 2 МБ.');
+        salePhoto.reportValidity();
+        return;
+    }
+
+    previewUrl = URL.createObjectURL(file);
+    salePhotoPreview.src = previewUrl;
+    salePhotoPreview.hidden = false;
+});
 
 function loadScript(url, attributes = {}) {
     return new Promise((resolve, reject) => {
@@ -231,6 +314,7 @@ find('#sort').addEventListener('change', renderCatalog);
 find('#sign-in').addEventListener('click', () => authDialog.showModal());
 find('#sell').addEventListener('click', () => {
     saleForm.reset();
+    clearSalePhoto();
     find('#sale-state').textContent = '';
     saleDialog.showModal();
 });
@@ -252,9 +336,12 @@ saleForm.addEventListener('submit', async event => {
     try {
         const data = { title: String(values.get('title')).trim(), category: Number(values.get('category')),
             price: Number(values.get('price')), quantity: Number(values.get('quantity')), availableSince: new Date().toISOString() };
+        const file = salePhoto.files[0];
+        if (file) data.photo = await readPhoto(file);
         await request('/listings', { method: 'POST', data });
         state.textContent = 'Оголошення надіслано на модерацію.';
         saleForm.reset();
+        clearSalePhoto();
         await loadCatalog();
     } catch (error) {
         state.textContent = error.message;

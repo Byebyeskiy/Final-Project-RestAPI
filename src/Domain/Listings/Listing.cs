@@ -11,6 +11,7 @@ public class Listing
     public int AvailableQuantity { get; private set; } = 1;
     public ListingStatus Status { get; private set; } = ListingStatus.Pending;
     public string? RejectionReason { get; private set; }
+    public bool HasPhoto { get; private set; }
 
     private Listing(ListingId id, string title, decimal price, DateTime availableSince,
         ListingCategory category, DateTime createdAt)
@@ -18,10 +19,11 @@ public class Listing
             = (id, title, price, availableSince, category, createdAt);
 
     public static Listing New(ListingId id, string title, decimal price,
-        DateTime availableSince, ListingCategory category, int quantity = 1)
+        DateTime availableSince, ListingCategory category, int quantity = 1, bool hasPhoto = false)
         => new(id, title, price, availableSince, category, DateTime.UtcNow)
         {
-            AvailableQuantity = quantity
+            AvailableQuantity = quantity,
+            HasPhoto = hasPhoto
         };
 
     public void UpdateDetails(string title, decimal price, DateTime availableSince,

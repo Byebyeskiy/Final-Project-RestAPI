@@ -3,18 +3,19 @@ using Domain.Listings;
 namespace Api.Dtos;
 
 public record ListingDto(Guid Id, string Title, decimal Price, DateTime AvailableSince,
-    ListingCategory Category, DateTime CreatedAt, string Status, string? RejectionReason, int AvailableQuantity)
+    ListingCategory Category, DateTime CreatedAt, string Status, string? RejectionReason, int AvailableQuantity, string? PhotoUrl = null)
 {
     public static ListingDto FromDomainModel(Listing listing)
         => new(listing.Id.Value, listing.Title, listing.Price, listing.AvailableSince,
-            listing.Category, listing.CreatedAt, listing.Status.ToString(), listing.RejectionReason, listing.AvailableQuantity);
+            listing.Category, listing.CreatedAt, listing.Status.ToString(), listing.RejectionReason, listing.AvailableQuantity,
+            listing.HasPhoto ? $"/listings/{listing.Id.Value}/photo" : null);
 }
 
 public record CreateListingDto(
     string Title,
     decimal Price,
     DateTime AvailableSince,
-    ListingCategory Category, int Quantity = 1);
+    ListingCategory Category, int Quantity = 1, byte[]? Photo = null);
 
 public record UpdateListingDto(
     string Title,

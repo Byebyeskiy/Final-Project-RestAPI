@@ -12,7 +12,8 @@ namespace Api.Controllers;
 
 [Route("listings")]
 [ApiController]
-public class ListingsController(ISender sender, IListingQueries queries) : ControllerBase
+public class ListingsController(ISender sender, IListingQueries queries, IAuthorizationService authorization)
+    : ControllerBase
 {
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<ListingDto>> GetListing(Guid id, CancellationToken cancellationToken)
@@ -30,12 +31,44 @@ public class ListingsController(ISender sender, IListingQueries queries) : Contr
         return Ok(games.Select(ListingDto.FromDomainModel).ToList());
     }
 
+    [HttpGet("{id:guid}/photo")]
+    [Produces("image/jpeg", "image/png", "image/webp")]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetPhoto(Guid id, CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "private, no-store";
+        var canModerate = (await authorization.AuthorizeAsync(User, ClerkAuthentication.AdminPolicy)).Succeeded;
+        var photo = await queries.GetPhoto(new ListingId(id), canModerate, cancellationToken);
+        if (photo is null)
+        {
+            return NotFound();
+        }
+
+        Response.Headers.XContentTypeOptions = "nosniff";
+        return File(photo.Content, photo.ContentType);
+    }
+
     [HttpPost]
+    [RequestSizeLimit(3 * 1024 * 1024)]
     public async Task<ActionResult<ListingDto>> CreateListing(
         [FromBody] CreateListingDto request, CancellationToken cancellationToken)
     {
+        (string ContentType, byte[] Content)? photo = null;
+        if (request.Photo is { } content)
+        {
+            var contentType = ListingPhotoFormat.Detect(content);
+            if (contentType is null)
+            {
+                ModelState.AddModelError(nameof(request.Photo), "Вибери фото JPEG, PNG або WebP розміром до 2 МБ.");
+                return ValidationProblem(ModelState);
+            }
+
+            photo = (contentType, content);
+        }
+
         var result = await sender.Send(new CreateListingCommand(
-            request.Title, request.Price, request.AvailableSince, request.Category, request.Quantity), cancellationToken);
+            request.Title, request.Price, request.AvailableSince, request.Category, request.Quantity, photo),
+            cancellationToken);
 
         return result.Match<ActionResult<ListingDto>>(
             game =>

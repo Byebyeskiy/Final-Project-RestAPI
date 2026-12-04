@@ -33,6 +33,11 @@ input,select{min-width:0;width:100%;padding:.65rem .75rem;background:var(--white
 .card{display:flex;flex-direction:column;gap:10px;background:var(--white);padding:10px;border:1px solid var(--line)}
 .card-art{aspect-ratio:3/4;display:grid;place-content:center;background:#ecf1e7;color:#52644b;text-align:center;gap:4px}
 .card-art small{color:var(--muted)}
+.card-art:has(.listing-photo:not([hidden])){display:block;overflow:hidden}
+.listing-photo{width:100%;height:100%;object-fit:cover}
+.field-note{font-size:.85rem;color:var(--muted)}
+.photo-preview{width:160px;max-height:180px;object-fit:contain;background:var(--white);border:1px solid var(--line)}
+.moderation-item .photo-preview{margin-block:6px}
 .card-info{display:flex;justify-content:space-between;gap:6px;padding:0 3px}
 .card-info h3{font-size:1rem;overflow-wrap:anywhere}
 .price{white-space:nowrap}.reserve-button{margin-top:auto;align-self:start}

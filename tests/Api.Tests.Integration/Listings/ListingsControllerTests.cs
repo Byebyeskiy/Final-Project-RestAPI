@@ -60,6 +60,51 @@ public sealed class ListingsControllerTests(IntegrationTestWebFactory factory)
     }
 
     [Fact]
+    public async Task ShouldShowListingPhotoToEveryoneAfterApproval()
+    {
+        // Arrange
+        var game = ListingTestData.NewGame();
+        var png = Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXioAAAAASUVORK5CYII=");
+        var request = new CreateListingDto(game.Title, game.Price, game.AvailableSince, game.Category, Photo: png);
+        using var anonymous = _factory.CreateClient();
+
+        // Act
+        using var created = await Client.PostAsJsonAsync(Route, request);
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+        var listing = (await created.Content.ReadFromJsonAsync<ListingDto>())!;
+        using var hiddenPhoto = await anonymous.GetAsync(listing.PhotoUrl);
+        using var moderationPhoto = await Client.GetAsync(listing.PhotoUrl);
+        using var approved = await Client.PostAsync($"{Route}/{listing.Id}/approve", null);
+        using var publishedPhoto = await anonymous.GetAsync(listing.PhotoUrl);
+
+        // Assert
+        listing.PhotoUrl.Should().Be($"/{Route}/{listing.Id}/photo");
+        hiddenPhoto.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        moderationPhoto.StatusCode.Should().Be(HttpStatusCode.OK);
+        approved.StatusCode.Should().Be(HttpStatusCode.OK);
+        publishedPhoto.StatusCode.Should().Be(HttpStatusCode.OK);
+        publishedPhoto.Content.Headers.ContentType!.MediaType.Should().Be("image/png");
+        (await publishedPhoto.Content.ReadAsByteArrayAsync()).Should().Equal(png);
+    }
+
+    [Fact]
+    public async Task ShouldRejectUnsupportedListingPhoto()
+    {
+        // Arrange
+        var game = ListingTestData.NewGame();
+        var request = new CreateListingDto(game.Title, game.Price, game.AvailableSince, game.Category,
+            Photo: "<svg/>"u8.ToArray());
+
+        // Act
+        using var response = await Client.PostAsJsonAsync(Route, request);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Context.Listings.AnyAsync(listing => listing.Title == request.Title)).Should().BeFalse();
+    }
+
+    [Fact]
     public async Task ShouldNotCreateListingBecauseTitleAlreadyTaken()
     {
         // Arrange

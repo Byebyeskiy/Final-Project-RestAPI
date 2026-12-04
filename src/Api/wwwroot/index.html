@@ -42,6 +42,9 @@
 <label>Назва<input name="title" maxlength="255" required></label>
 <label>Категорія<select name="category"><option value="0">Одяг</option><option value="1">Взуття</option><option value="2">Аксесуари</option><option value="3">Дім</option><option value="4">Інше</option></select></label>
 <div class="form-row"><label>Ціна, ₴<input name="price" type="number" step="0.01" min="0.01" max="1000000" required></label><label>Кількість<input name="quantity" type="number" step="1" min="1" max="2147483647" value="1" required></label></div>
+<label for="sale-photo">Фото речі <span class="field-note">JPEG, PNG або WebP, до 2 МБ</span></label>
+<input id="sale-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp">
+<img id="sale-photo-preview" class="photo-preview" alt="Попередній перегляд фото" hidden>
 <button type="submit" class="solid">Надіслати на модерацію</button><p id="sale-state" role="status"></p>
 </form></dialog>
 <dialog id="reserve-dialog"><div class="dialog-head"><h2>Бронювання</h2><button type="button" class="close" aria-label="Закрити">×</button></div>
@@ -49,6 +52,6 @@
 </dialog>
 <dialog id="moderation-dialog"><div class="dialog-head"><h2>Модерація</h2><button type="button" class="close" aria-label="Закрити">×</button></div><p id="moderation-state" role="status"></p><div id="pending"></div></dialog>
 <dialog id="auth-dialog"><div class="dialog-head"><h2>Вхід до REWEAR</h2><button type="button" class="close" aria-label="Закрити">×</button></div><p id="auth-state" role="status">Завантажуємо Clerk…</p><div id="auth-widget"></div></dialog>
-<template id="card"><article class="card"><div class="card-art"><span></span><small>Без фото</small></div><div class="card-info"><div><h3></h3><p class="quantity"></p></div><strong class="price"></strong></div><button type="button" class="outline reserve-button">Забронювати</button></article></template>
+<template id="card"><article class="card"><div class="card-art"><img class="listing-photo" alt="" loading="lazy" hidden><span></span><small>Без фото</small></div><div class="card-info"><div><h3></h3><p class="quantity"></p></div><strong class="price"></strong></div><button type="button" class="outline reserve-button">Забронювати</button></article></template>
 </body>
 </html>

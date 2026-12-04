@@ -27,9 +27,23 @@ public class ListingRepository(ApplicationDbContext context) : IListingRepositor
         return Optional(await context.Listings.FirstOrDefaultAsync(x => x.Title == title, cancellationToken));
     }
 
-    public async Task<Listing> Add(Listing listing, CancellationToken cancellationToken)
+    public Task<ListingPhoto?> GetPhoto(ListingId id, bool includeUnapproved, CancellationToken cancellationToken)
     {
-        await context.Listings.AddAsync(listing, cancellationToken);
+        var photos = from photo in context.ListingPhotos.AsNoTracking()
+            join listing in context.Listings on photo.ListingId equals listing.Id
+            where photo.ListingId == id && (includeUnapproved || listing.Status == ListingStatus.Approved)
+            select photo;
+        return photos.SingleOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<Listing> Add(Listing listing, CancellationToken cancellationToken, ListingPhoto? photo = null)
+    {
+        context.Listings.Add(listing);
+        if (photo is not null)
+        {
+            context.ListingPhotos.Add(photo);
+        }
+
         await context.SaveChangesAsync(cancellationToken);
         return listing;
     }

@@ -49,6 +49,10 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("timezone('utc', now())");
 
+                    b.Property<bool>("HasPhoto")
+                        .HasColumnType("boolean")
+                        .HasColumnName("has_photo");
+
                     b.Property<decimal>("Price")
                         .HasColumnType("numeric(10,2)")
                         .HasColumnName("price");
@@ -84,6 +88,29 @@ namespace Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Domain.Listings.ListingPhoto", b =>
+                {
+                    b.Property<Guid>("ListingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("listing_id");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("content");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("content_type");
+
+                    b.HasKey("ListingId")
+                        .HasName("pk_listing_photos");
+
+                    b.ToTable("listing_photos", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Listings.ListingReservation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -112,6 +139,16 @@ namespace Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_listing_reservations_positive_quantity", "quantity > 0");
                         });
+                });
+
+            modelBuilder.Entity("Domain.Listings.ListingPhoto", b =>
+                {
+                    b.HasOne("Domain.Listings.Listing", null)
+                        .WithOne()
+                        .HasForeignKey("Domain.Listings.ListingPhoto", "ListingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_listing_photos_listings_listing_id");
                 });
 
             modelBuilder.Entity("Domain.Listings.ListingReservation", b =>
