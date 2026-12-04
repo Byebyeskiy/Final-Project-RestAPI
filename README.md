@@ -13,7 +13,7 @@
 
     Host=127.0.0.1;Port=5434;Database=resale-marketplace-db;Username=postgres;Password=resale-local
 
-4. Вкажи параметри Clerk з наступного розділу. Запусти профіль Api: http. Застосунок сам застосує міграції. Відкрий [Swagger](http://localhost:5179/swagger).
+4. Вкажи параметри Clerk з наступного розділу. Запусти профіль Api: http. Застосунок сам застосує міграції. У браузері відкриється [каталог REWEAR](http://localhost:5179/). Для демонстрації запитів відкрий [Swagger](http://localhost:5179/swagger).
 
 ## Модерація через Clerk
 
@@ -21,9 +21,10 @@
 
 | Змінна | Значення |
 | --- | --- |
+| Clerk__PublishableKey | Публічний ключ Clerk для кнопки входу в браузері |
 | Clerk__Issuer | HTTPS-адреса Frontend API твого Clerk-застосунку, як у JWT-полі iss |
 | Clerk__JwtPublicKey | Публічний RSA JWT-ключ Clerk із Dashboard у форматі PEM. Переноси рядків можна передати як \n. |
-| Clerk__AuthorizedParties__0 | Точний origin застосунку, який отримує токен, як у JWT-полі azp |
+| Clerk__AuthorizedParties__0 | Точний origin застосунку, який отримує токен, як у JWT-полі azp. Для каталогу в профілі Api: http використовуй http://localhost:5179. |
 | Clerk__AdminUserIds__0 | ID адміністратора з Clerk, як у JWT-полі sub |
 
 Для додаткових origin або адміністраторів продовж нумерацію змінних. Використовуй публічний JWT-ключ. За ротації ключа онови конфігурацію API.

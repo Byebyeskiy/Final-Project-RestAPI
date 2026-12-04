@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f8f9f4">
+<title>REWEAR — Resale Marketplace</title>
+<link rel="stylesheet" href="/store.css">
+<script type="module" src="/store.js"></script>
+</head>
+<body>
+<header class="top">
+<button type="button" id="menu-open" class="menu-trigger" aria-haspopup="dialog"><span class="menu-icon" aria-hidden="true"></span>Категорії</button>
+<a class="wordmark" href="/" aria-label="REWEAR, головна">RE<span>WEAR</span></a>
+<div class="actions"><button id="moderation-open" type="button" hidden>Модерація</button><button id="sign-in" type="button">Увійти</button><div id="account" hidden></div><button id="sell" type="button" class="solid">Продати річ</button></div>
+</header>
+<main id="catalog">
+<section class="catalog" aria-labelledby="catalog-title">
+<div class="catalog-head"><h1 id="catalog-title" tabindex="-1">Каталог</h1>
+<label class="search"><span>Пошук за назвою</span><input id="search" type="search" placeholder="Знайти річ"></label></div>
+<div class="catalog-tools"><nav id="categories" class="categories" aria-label="Категорії"></nav>
+<label class="sort"><span>Сортування</span><select id="sort"><option value="newest">Спочатку нові</option><option value="lowest">Від дешевих</option><option value="highest">Від дорогих</option></select></label></div>
+<p id="catalog-state" class="catalog-state" role="status">Завантажуємо каталог…</p>
+<div id="products" class="products"></div>
+</section>
+<section class="collection" aria-labelledby="collection-title"><h2 id="collection-title">Що шукаєш?</h2>
+<div class="look-grid">
+<button type="button" class="look" data-value=""><img src="/look-all.jpg" alt="" width="543" height="724"><span>Усі речі <b aria-hidden="true">↗</b></span></button>
+<button type="button" class="look" data-value="0"><img src="/look-wear.jpg" alt="" width="543" height="724"><span>Одяг <b aria-hidden="true">↗</b></span></button>
+<button type="button" class="look" data-value="1"><img src="/look-shoes.jpg" alt="" width="543" height="724"><span>Взуття <b aria-hidden="true">↗</b></span></button>
+<button type="button" class="look" data-value="2"><img src="/look-bags.jpg" alt="" width="543" height="724"><span>Аксесуари <b aria-hidden="true">↗</b></span></button>
+</div></section>
+</main>
+<footer><a class="wordmark" href="/">RE<span>WEAR</span></a><a href="/swagger/">Документація API</a></footer>
+<dialog id="menu-dialog" class="drawer" aria-labelledby="menu-title">
+<div class="dialog-head"><h2 id="menu-title">Категорії</h2><button type="button" class="close" aria-label="Закрити">×</button></div>
+<button id="menu-search" type="button" class="outline">Шукати в каталозі</button>
+<nav id="drawer-categories" class="drawer-categories" aria-label="Усі категорії"></nav>
+</dialog>
+<dialog id="sale-dialog"><div class="dialog-head"><h2>Нове оголошення</h2><button type="button" class="close" aria-label="Закрити">×</button></div>
+<form id="sale-form" class="sale-form">
+<label>Назва<input name="title" maxlength="255" required></label>
+<label>Категорія<select name="category"><option value="0">Одяг</option><option value="1">Взуття</option><option value="2">Аксесуари</option><option value="3">Дім</option><option value="4">Інше</option></select></label>
+<div class="form-row"><label>Ціна, ₴<input name="price" type="number" step="0.01" min="0.01" max="1000000" required></label><label>Кількість<input name="quantity" type="number" step="1" min="1" max="2147483647" value="1" required></label></div>
+<button type="submit" class="solid">Надіслати на модерацію</button><p id="sale-state" role="status"></p>
+</form></dialog>
+<dialog id="reserve-dialog"><div class="dialog-head"><h2>Бронювання</h2><button type="button" class="close" aria-label="Закрити">×</button></div>
+<form id="reserve-form" class="sale-form"><p id="reserve-title"></p><label>Кількість<input name="quantity" type="number" step="1" min="1" value="1" required></label><button class="solid" type="submit">Підтвердити бронювання</button><p id="reserve-state" role="status"></p></form>
+</dialog>
+<dialog id="moderation-dialog"><div class="dialog-head"><h2>Модерація</h2><button type="button" class="close" aria-label="Закрити">×</button></div><p id="moderation-state" role="status"></p><div id="pending"></div></dialog>
+<dialog id="auth-dialog"><div class="dialog-head"><h2>Вхід до REWEAR</h2><button type="button" class="close" aria-label="Закрити">×</button></div><p id="auth-state" role="status">Завантажуємо Clerk…</p><div id="auth-widget"></div></dialog>
+<template id="card"><article class="card"><div class="card-art"><span></span><small>Без фото</small></div><div class="card-info"><div><h3></h3><p class="quantity"></p></div><strong class="price"></strong></div><button type="button" class="outline reserve-button">Забронювати</button></article></template>
+</body>
+</html>

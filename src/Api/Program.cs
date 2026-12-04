@@ -38,6 +38,17 @@ await app.InitialiseDatabaseAsync();
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
+app.MapGet("/ui/config", (IConfiguration configuration) => new
+{
+    PublishableKey = configuration["Clerk:PublishableKey"],
+    Issuer = configuration["Clerk:Issuer"]?.TrimEnd('/')
+}).ExcludeFromDescription();
+app.MapGet("/ui/moderation-access", () => Results.NoContent())
+    .RequireAuthorization(ClerkAuthentication.AdminPolicy)
+    .ExcludeFromDescription();
 app.MapControllers();
 
 app.Run();
