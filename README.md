@@ -1,8 +1,23 @@
 # Resale Marketplace API
 
+## Локальний запуск
+
+1. Встанови .NET 10, запусти Docker Desktop і відкрий ResaleMarketplace.sln у Rider.
+2. Для окремої бази фінального проєкту запусти PostgreSQL на порту 5434. Команда нижче створює контейнер і том для локальних даних. Для наявного контейнера використай docker start resale-marketplace-postgres.
+
+### PowerShell
+
+    docker run -d --name resale-marketplace-postgres -p 127.0.0.1:5434:5432 -e POSTGRES_PASSWORD=resale-local -e POSTGRES_DB=resale-marketplace-db -v resale-marketplace-data:/var/lib/postgresql/data postgres:17-alpine
+
+3. У профілі запуску API задай змінну ConnectionStrings__DefaultConnection зі значенням:
+
+    Host=127.0.0.1;Port=5434;Database=resale-marketplace-db;Username=postgres;Password=resale-local
+
+4. Вкажи параметри Clerk з наступного розділу. Запусти профіль Api: http. Застосунок сам застосує міграції. Відкрий [Swagger](http://localhost:5179/swagger).
+
 ## Модерація через Clerk
 
-Для локального запуску задай змінні середовища в профілі Rider:
+Створи застосунок у [Clerk Dashboard](https://dashboard.clerk.com/), якщо його ще немає. Для локального запуску задай змінні середовища в профілі Rider:
 
 | Змінна | Значення |
 | --- | --- |
@@ -18,3 +33,24 @@
 Маршрути схвалення й відхилення повертають 401 для відсутнього або недійсного токена, 403 для дійсної сесії без прав адміністратора. API використовує список дозволених Clerk user ID для доступу адміністратора. Каталог залишається публічним.
 
 Інтеграційні тести запускаються з Docker через dotnet test ResaleMarketplace.sln. Тести підписують JWT окремим тестовим RSA-ключем.
+## Демонстрація в Swagger
+
+Використай нову назву, якщо оголошення з прикладу вже існує. Зразки запитів також є в src/Api/Api.http.
+
+| Крок | Запит | Очікуваний результат |
+| --- | --- | --- |
+| 1. Створи оголошення з quantity = 1 | POST /listings | 201, статус Pending, availableQuantity = 1. Скопіюй id. |
+| 2. Спробуй схвалити до авторизації | POST /listings/{id}/approve | 401. |
+| 3. Авторизуйся токеном звичайного користувача й повтори запит | POST /listings/{id}/approve | 403. |
+| 4. Заміни токен на токен адміністратора й схвали | POST /listings/{id}/approve | 200, статус Approved. |
+| 5. Забронюй одну одиницю, передай {"quantity":1} | POST /listings/{id}/reservations | 201, повертається запис бронювання. |
+| 6. Повтори бронювання | POST /listings/{id}/reservations | 409, доступних одиниць більше немає. |
+| 7. Перевір оголошення | GET /listings/{id} | 200, статус Approved, availableQuantity = 0. |
+
+На захисті відкрий ListingsController.cs, щоб показати маршрути й політику ClerkAdmin. У ClerkAuthentication.cs покажи перевірку токена та список дозволених ID адміністраторів. У ListingRepository.TryReserve поясни, як одна транзакція зберігає бронювання та зменшує залишок. В умові UPDATE PostgreSQL перевіряє статус і наявну кількість. У ListingsControllerTests.cs тест ShouldAllowOnlyOneConcurrentReservationForLastUnit перевіряє дві одночасні спроби, залишок і запис у PostgreSQL.
+
+## Перевірка
+
+З кореня рішення із запущеним Docker:
+
+    dotnet test ResaleMarketplace.sln -c Release

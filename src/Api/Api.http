@@ -12,7 +12,8 @@ Content-Type: application/json
   "title": "Vintage Denim Jacket",
   "price": 750.00,
   "availableSince": "2026-11-01T00:00:00Z",
-  "category": 0
+  "category": 0,
+  "quantity": 1
 }
 
 ###
@@ -42,3 +43,8 @@ Content-Type: application/json
 {
   "quantity": 1
 }
+
+###
+
+GET {{Api_HostAddress}}/listings/{{listingId}}
+Accept: application/json
