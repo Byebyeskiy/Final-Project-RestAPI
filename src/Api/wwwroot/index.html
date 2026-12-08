@@ -9,29 +9,29 @@
 <script type="module" src="/store.js"></script>
 </head>
 <body>
-<header class="top">
-<button type="button" id="menu-open" class="menu-trigger" aria-haspopup="dialog"><span class="menu-icon" aria-hidden="true"></span>Категорії</button>
+<header class="top"><div class="top-inner page-width">
+<button type="button" id="menu-open" class="menu-trigger" aria-haspopup="dialog" aria-label="Категорії"><span class="menu-icon" aria-hidden="true"></span><span class="menu-label">Категорії</span></button>
 <a class="wordmark" href="/" aria-label="REWEAR, головна">RE<span>WEAR</span></a>
 <div class="actions"><button id="moderation-open" type="button" hidden>Модерація</button><button id="sign-in" type="button">Увійти</button><div id="account" hidden></div><button id="sell" type="button" class="solid">Продати річ</button></div>
-</header>
-<main id="catalog">
+</div></header>
+<main id="catalog" class="page-width">
 <section class="catalog" aria-labelledby="catalog-title">
 <div class="catalog-head"><h1 id="catalog-title" tabindex="-1">Каталог</h1>
-<label class="search"><span>Пошук за назвою</span><input id="search" type="search" placeholder="Знайти річ"></label></div>
+<label class="search"><span>Пошук за назвою</span><span class="search-field"><input id="search" type="search" placeholder="Знайти річ"></span></label></div>
 <div class="catalog-tools"><nav id="categories" class="categories" aria-label="Категорії"></nav>
 <label class="sort"><span>Сортування</span><select id="sort"><option value="newest">Спочатку нові</option><option value="lowest">Від дешевих</option><option value="highest">Від дорогих</option></select></label></div>
 <p id="catalog-state" class="catalog-state" role="status">Завантажуємо каталог…</p>
 <div id="products" class="products"></div>
 </section>
-<section class="collection" aria-labelledby="collection-title"><h2 id="collection-title">Що шукаєш?</h2>
+<section class="collection" aria-labelledby="collection-title"><h2 id="collection-title">Оглянь категорії</h2>
 <div class="look-grid">
-<button type="button" class="look" data-value=""><img src="/look-all.jpg" alt="" width="543" height="724"><span>Усі речі <b aria-hidden="true">↗</b></span></button>
-<button type="button" class="look" data-value="0"><img src="/look-wear.jpg" alt="" width="543" height="724"><span>Одяг <b aria-hidden="true">↗</b></span></button>
-<button type="button" class="look" data-value="1"><img src="/look-shoes.jpg" alt="" width="543" height="724"><span>Взуття <b aria-hidden="true">↗</b></span></button>
-<button type="button" class="look" data-value="2"><img src="/look-bags.jpg" alt="" width="543" height="724"><span>Аксесуари <b aria-hidden="true">↗</b></span></button>
+<button type="button" class="look" data-value=""><img src="/look-all.jpg" alt="" width="768" height="512"><span>Усі речі <b aria-hidden="true">↗</b></span></button>
+<button type="button" class="look" data-value="0"><img src="/look-wear.jpg" alt="" width="768" height="512"><span>Одяг <b aria-hidden="true">↗</b></span></button>
+<button type="button" class="look" data-value="1"><img src="/look-shoes.jpg" alt="" width="768" height="512"><span>Взуття <b aria-hidden="true">↗</b></span></button>
+<button type="button" class="look" data-value="2"><img src="/look-bags.jpg" alt="" width="768" height="512"><span>Аксесуари <b aria-hidden="true">↗</b></span></button>
 </div></section>
 </main>
-<footer><a class="wordmark" href="/">RE<span>WEAR</span></a><a href="/swagger/">Документація API</a></footer>
+<footer><div class="footer-inner page-width"><a class="wordmark" href="/">RE<span>WEAR</span></a><a href="/swagger/">Документація API</a></div></footer>
 <dialog id="menu-dialog" class="drawer" aria-labelledby="menu-title">
 <div class="dialog-head"><h2 id="menu-title">Категорії</h2><button type="button" class="close" aria-label="Закрити">×</button></div>
 <button id="menu-search" type="button" class="outline">Шукати в каталозі</button>
